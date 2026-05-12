@@ -15,3 +15,7 @@ pydantic>=2.0.0
 
 # Web UI Framework
 flask>=3.0.0
+
+# Web security
+flask-wtf>=1.2.0
+wtforms>=3.1.0
