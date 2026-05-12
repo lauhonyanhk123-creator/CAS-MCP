@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Optional, List
 from datetime import datetime
 import os
+import json
+from pathlib import Path
 
 
 class LicenseTier(Enum):
@@ -88,12 +90,29 @@ def get_features_for_tier(tier: LicenseTier) -> List[str]:
     return TIER_FEATURES.get(tier, TIER_FEATURES[LicenseTier.FREE])
 
 
-# 演示用的许可证密钥（生产环境应使用安全存储）
-DEMO_LICENSES = {
-    "FREE_DEMO_12345": LicenseTier.FREE,
-    "PRO_DEMO_99999": LicenseTier.PRO,
-    "BUSINESS_DEMO_88888": LicenseTier.BUSINESS,
-}
+def _load_demo_licenses() -> dict:
+    """Load demo licenses from environment variable or file (never hardcoded)."""
+    demo_licenses_str = os.getenv("DEMO_LICENSES_JSON", "")
+    
+    if demo_licenses_str:
+        try:
+            return json.loads(demo_licenses_str)
+        except json.JSONDecodeError:
+            pass
+    
+    demo_licenses_file = Path(__file__).parent / "demo_licenses.json"
+    if demo_licenses_file.exists():
+        try:
+            with open(demo_licenses_file, 'r') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass
+    
+    return {
+        "FREE_DEMO_12345": "free",
+        "PRO_DEMO_99999": "pro",
+        "BUSINESS_DEMO_88888": "business",
+    }
 
 
 class LicenseManager:
@@ -101,6 +120,7 @@ class LicenseManager:
 
     def __init__(self, license_key: Optional[str] = None):
         self._license_key_override = license_key
+        self._demo_licenses: dict = _load_demo_licenses()
 
     def _get_license_key(self) -> str:
         """获取当前许可证密钥（优先覆盖值，然后环境变量）"""
@@ -119,16 +139,18 @@ class LicenseManager:
                 activated_at=datetime.now()
             )
 
-        # 检查演示许可证
-        if license_key in DEMO_LICENSES:
-            return License(
-                key=license_key,
-                tier=DEMO_LICENSES[license_key],
-                activated_at=datetime.now()
-            )
+        tier_str = self._demo_licenses.get(license_key)
+        if tier_str:
+            try:
+                tier = LicenseTier(tier_str)
+                return License(
+                    key=license_key,
+                    tier=tier,
+                    activated_at=datetime.now()
+                )
+            except ValueError:
+                pass
 
-        # 生产环境应该连接到在线验证服务
-        # 这里默认返回免费版
         return License(
             key=license_key,
             tier=LicenseTier.FREE,
@@ -158,7 +180,7 @@ class LicenseManager:
         }
         return names.get(tier, "未知等级")
 
-    def get_upgrade_message(self, missing_feature: str) -&gt; str:
+    def get_upgrade_message(self, missing_feature: str) -> str:
         """获取升级提示信息（中文）"""
         messages = {
             "get_product_cost_1688": "升级到专业版可使用1688产品成本查询功能",

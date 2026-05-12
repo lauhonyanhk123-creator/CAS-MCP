@@ -10,3 +10,7 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+*.log
+demo_licenses.json
+FLASK_SECRET_KEY
+.env.local
